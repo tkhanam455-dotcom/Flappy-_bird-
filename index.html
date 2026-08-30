@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+<title>Flappy Game</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+html,body{
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    background:#222;
+    font-family:Arial,sans-serif;
+}
+
+#game{
+    position:relative;
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    background:linear-gradient(
+        #70c5ce 0%,
+        #70c5ce 75%,
+        #ded895 75%,
+        #ded895 100%
+    );
+    touch-action:none;
+    user-select:none;
+}
+
+/* BIRD */
+#bird{
+    position:absolute;
+    width:38px;
+    height:30px;
+    left:25%;
+    top:40%;
+    background:#ffd21f;
+    border-radius:50%;
+    z-index:5;
+}
+
+#bird:before{
+    content:"";
+    position:absolute;
+    width:8px;
+    height:8px;
+    right:7px;
+    top:5px;
+    background:white;
+    border-radius:50%;
+}
+
+#bird:after{
+    content:"";
+    position:absolute;
+    width:13px;
+    height:8px;
+    right:-10px;
+    top:12px;
+    background:#ff7800;
+}
+
+/* PIPE */
+.pipe{
+    position:absolute;
+    width:62px;
+    background:#45b832;
+    border:3px solid #24851c;
+    z-index:3;
+}
+
+.pipeTop{
+    top:0;
+}
+
+.pipeBottom{
+    bottom:25%;
+}
+
+/* SCORE */
+#score{
+    position:absolute;
+    top:25px;
+    width:100%;
+    text-align:center;
+    color:white;
+    font-size:48px;
+    font-weight:bold;
+    text-shadow:3px 3px 4px #555;
+    z-index:10;
+}
+
+/* MENU */
+#menu{
+    position:absolute;
+    top:38%;
+    width:100%;
+    text-align:center;
+    color:white;
+    font-size:30px;
+    font-weight:bold;
+    text-shadow:2px 2px 4px #555;
+    z-index:20;
+}
+
+#info{
+    font-size:17px;
+    margin-top:8px;
+    font-weight:normal;
+}
+
+button{
+    margin-top:18px;
+    padding:12px 32px;
+    border:0;
+    border-radius:10px;
+    background:white;
+    color:#222;
+    font-size:20px;
+    font-weight:bold;
+}
+
+/* GROUND */
+#ground{
+    position:absolute;
+    left:0;
+    bottom:0;
+    width:100%;
+    height:25%;
+    background:#ded895;
+    border-top:5px solid #a69f65;
+    z-index:4;
+}
+</style>
+</head>
+
+<body>
+
+<div id="game">
+
+    <div id="score">0</div>
+
+    <div id="bird"></div>
+
+    <div id="menu">
+        🐦 FLAPPY GAME
+
+        <div id="info">
+            START চাপুন
+        </div>
+
+        <button id="startButton">
+            START
+        </button>
+    </div>
+
+    <div id="ground"></div>
+
+</div>
+
+<script>
+
+const game = document.getElementById("game");
+const bird = document.getElementById("bird");
+const scoreText = document.getElementById("score");
+const menu = document.getElementById("menu");
+const startButton = document.getElementById("startButton");
+
+let birdY = 0;
+let velocity = 0;
+let score = 0;
+let running = false;
+
+let pipes = [];
+let lastPipe = 0;
+let animation = 0;
+
+const gravity = 0.5;
+const jump = -8;
+const pipeSpeed = 3;
+const gap = 155;
+
+
+/* =====================
+   START
+===================== */
+
+function startGame(){
+
+    cancelAnimationFrame(animation);
+
+    for(let i=0;i<pipes.length;i++){
+        pipes[i].top.remove();
+        pipes[i].bottom.remove();
+    }
+
+    pipes = [];
+
+    score = 0;
+    scoreText.textContent = "0";
+
+    birdY = game.clientHeight * 0.40;
+    velocity = 0;
+
+    bird.style.top = birdY + "px";
+    bird.style.transform = "rotate(0deg)";
+
+    menu.style.display = "none";
+
+    running = true;
+
+    lastPipe = performance.now();
+
+    createPipe();
+
+    animation = requestAnimationFrame(loop);
+}
+
+
+/* =====================
+   FLAP
+===================== */
+
+function flap(){
+
+    if(!running){
+        return;
+    }
+
+    velocity = jump;
+}
+
+
+/* =====================
+   PIPE
+===================== */
+
+function createPipe(){
+
+    const h = game.clientHeight;
+    const ground = h * 0.25;
+
+    const min = 60;
+    const max = h * 0.50;
+
+    const topHeight =
+        Math.floor(
+            Math.random() * (max-min)
+        ) + min;
+
+    const bottomHeight =
+        h - ground - topHeight - gap;
+
+    const top =
+        document.createElement("div");
+
+    const bottom =
+        document.createElement("div");
+
+    top.className = "pipe pipeTop";
+    bottom.className = "pipe pipeBottom";
+
+    top.style.height =
+        topHeight + "px";
+
+    bottom.style.height =
+        bottomHeight + "px";
+
+    const x = game.clientWidth + 20;
+
+    top.style.left = x + "px";
+    bottom.style.left = x + "px";
+
+    game.appendChild(top);
+    game.appendChild(bottom);
+
+    pipes.push({
+        top:top,
+        bottom:bottom,
+        x:x,
+        scored:false
+    });
+}
+
+
+/* =====================
+   GAME LOOP
+===================== */
+
+function loop(time){
+
+    if(!running){
+        return;
+    }
+
+    /* Bird */
+
+    velocity += gravity;
+    birdY += velocity;
+
+    bird.style.top =
+        birdY + "px";
+
+
+    /* New pipe */
+
+    if(time-lastPipe > 1800){
+
+        createPipe();
+
+        lastPipe = time;
+    }
+
+
+    /* Pipes */
+
+    for(let i=pipes.length-1;i>=0;i--){
+
+        const p = pipes[i];
+
+        p.x -= pipeSpeed;
+
+        p.top.style.left =
+            p.x + "px";
+
+        p.bottom.style.left =
+            p.x + "px";
+
+
+        /* Score */
+
+        if(
+            !p.scored &&
+            p.x + 62 <
+            game.clientWidth * 0.25
+        ){
+
+            p.scored = true;
+
+            score++;
+
+            scoreText.textContent =
+                score;
+        }
+
+
+        /* Collision */
+
+        if(
+            collision(bird,p.top) ||
+            collision(bird,p.bottom)
+        ){
+
+            gameOver();
+
+            return;
+        }
+
+
+        /* Delete */
+
+        if(p.x < -80){
+
+            p.top.remove();
+            p.bottom.remove();
+
+            pipes.splice(i,1);
+        }
+    }
+
+
+    /* Top */
+
+    if(birdY <= 0){
+
+        gameOver();
+
+        return;
+    }
+
+
+    /* Ground */
+
+    if(
+        birdY + 30 >=
+        game.clientHeight * 0.75
+    ){
+
+        gameOver();
+
+        return;
+    }
+
+
+    animation =
+        requestAnimationFrame(loop);
+}
+
+
+/* =====================
+   COLLISION
+===================== */
+
+function collision(a,b){
+
+    const A =
+        a.getBoundingClientRect();
+
+    const B =
+        b.getBoundingClientRect();
+
+    return !(
+        A.right < B.left ||
+        A.left > B.right ||
+        A.bottom < B.top ||
+        A.top > B.bottom
+    );
+}
+
+
+/* =====================
+   GAME OVER
+===================== */
+
+function gameOver(){
+
+    running = false;
+
+    cancelAnimationFrame(animation);
+
+    menu.innerHTML =
+        "💥 GAME OVER" +
+        "<div id='info'>" +
+        "Score: " + score +
+        "</div>" +
+        "<button id='restartButton'>" +
+        "RESTART" +
+        "</button>";
+
+    menu.style.display = "block";
+
+    document
+    .getElementById("restartButton")
+    .onclick = function(){
+
+        startGame();
+
+    };
+}
+
+
+/* =====================
+   ⭐ MOBILE TOUCH ⭐
+===================== */
+
+game.addEventListener(
+    "pointerdown",
+    function(e){
+
+        if(!running){
+            return;
+        }
+
+        e.preventDefault();
+
+        flap();
+
+    },
+    {passive:false}
+);
+
+
+/* =====================
+   START BUTTON
+===================== */
+
+startButton.addEventListener(
+    "pointerdown",
+    function(e){
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        startGame();
+
+    },
+    {passive:false}
+);
+
+
+/* =====================
+   KEYBOARD
+===================== */
+
+document.addEventListener(
+    "keydown",
+    function(e){
+
+        if(e.code === "Space"){
+
+            e.preventDefault();
+
+            flap();
+        }
+
+    }
+);
+
+
+/* INITIAL */
+
+birdY =
+    game.clientHeight * 0.40;
+
+bird.style.top =
+    birdY + "px";
+
+</script>
+
+</body>
+</html>
